@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>Θερμίδες</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f4f6f4;color:#17211b;padding:0 16px 40px;max-width:520px;margin:auto}
+h1{font-size:1.3rem}h2{font-size:1.05rem;margin:0 0 8px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:12px 0}
+input,select,button,textarea{font:inherit;padding:10px;border:1px solid #cbd5ce;border-radius:10px;width:100%;margin:4px 0;background:#fff;color:inherit}
+button{background:#14532d;color:#fff;border:0}
+button.s{background:#e7ede8;color:#17211b}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}
+.big{font-size:2.2rem;font-weight:700}
+.bar{height:8px;background:#e7ede8;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a}
+.item{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #eef1ee;padding:8px 0}
+.item button{width:auto;margin:0;padding:4px 10px}
+small{color:#5d6b62}
+</style>
+</head>
+<body>
+<h1>Θερμίδες</h1>
+<div class="row"><button class="s" id="prev">‹</button><input type="date" id="date"><button class="s" id="next">›</button></div>
+<div class="card" id="summary"></div>
+
+<div class="card">
+<h2>Σκανάρισμα με AI</h2>
+<div class="row"><button id="cam">Κάμερα</button><button class="s" id="gal">Συλλογή</button></div>
+<input type="file" accept="image/*" capture="environment" id="fcam" hidden>
+<input type="file" accept="image/*" id="fgal" hidden>
+<input id="desc" placeholder="ή γράψε: 2 σουβλάκια με πίτα">
+<button class="s" id="ask">Εκτίμηση από περιγραφή</button>
+<div id="status"></div><div id="results"></div>
+</div>
+
+<div class="card">
+<h2>Αναζήτηση φαγητού</h2>
+<input id="q" placeholder="π.χ. μουσακάς">
+<select id="food" size="6"></select>
+<input type="number" id="grams" inputmode="decimal" placeholder="Γραμμάρια" value="100">
+<button id="add">Προσθήκη</button>
+</div>
+
+<div class="card"><h2>Σήμερα έφαγα</h2><div id="log"></div></div>
+
+<details class="card"><summary>Νέο δικό μου φαγητό (τιμές ανά 100 g)</summary>
+<input id="cn" placeholder="Όνομα">
+<input type="number" id="ck" placeholder="Θερμίδες">
+<input type="number" id="cp" placeholder="Πρωτεΐνη g">
+<input type="number" id="cc" placeholder="Υδατάνθρακες g">
+<input type="number" id="cf" placeholder="Λίπος g">
+<button id="save">Αποθήκευση</button>
+</details>
+
+<details class="card"><summary>Ρυθμίσεις</summary>
+<label>Κλειδί Gemini API (μένει μόνο σε αυτό το κινητό)<input type="password" id="key"></label>
+<label>Στόχος θερμίδων<input type="number" id="gk"></label>
+<label>Στόχος πρωτεΐνης g<input type="number" id="gp"></label>
+<label>Στόχος υδατανθράκων g<input type="number" id="gc"></label>
+<label>Στόχος λίπους g<input type="number" id="gf"></label>
+<button id="set">Αποθήκευση</button>
+<button class="s" id="exp">Αντίγραφο ασφαλείας</button>
+</details>
+<small>Όλες οι τιμές είναι κατά προσέγγιση. Το λάδι και η συνταγή αλλάζουν πολύ το αποτέλεσμα.</small>
+
+<script>
+// όνομα|kcal|πρωτεΐνη|υδατάνθρακες|λίπος  (ανά 100 g, κατά προσέγγιση)
+const BASE=`Μουσακάς|160|7|9|11
+Παστίτσιο|180|8|17|9
+Γεμιστά με ρύζι|120|2|16|5
+Φασολάδα|110|5|13|4
+Φακές|115|6|15|4
+Ρεβιθάδα|150|6|18|6
+Γίγαντες πλακί|160|6|20|6
+Σπανακόπιτα|260|7|22|16
+Τυρόπιτα|320|10|27|19
+Μπουγάτσα κρέμα|300|6|38|14
+Σουβλάκι χοιρινό (καλαμάκι)|240|24|1|16
+Σουβλάκι κοτόπουλο (καλαμάκι)|170|27|1|6
+Πίτα γύρο χοιρινό (τυλιχτό)|240|10|22|13
+Γύρος χοιρινός (σκέτος)|290|21|3|22
+Μπιφτέκι|250|18|6|17
+Κεφτεδάκια τηγανητά|290|16|12|20
+Σουτζουκάκια|200|12|9|13
+Παϊδάκια αρνίσια|300|24|0|23
+Κοτόπουλο με πατάτες φούρνου|170|13|10|9
+Γιουβέτσι μοσχαρίσιο|170|11|15|7
+Στιφάδο|160|16|6|8
+Παπουτσάκια|150|6|8|11
+Ντολμαδάκια γιαλαντζί|170|3|18|9
+Λαχανοντολμάδες αυγολέμονο|130|7|9|7
+Γιουβαρλάκια|120|8|9|6
+Αρακάς λαδερός|110|4|10|6
+Φασολάκια λαδερά|95|2|8|6
+Μπριάμ|100|2|9|6
+Χόρτα βραστά με λάδι|80|2|5|6
+Χωριάτικη σαλάτα|110|3|5|9
+Τζατζίκι|110|4|4|9
+Ταραμοσαλάτα|450|5|10|43
+Μελιτζανοσαλάτα|150|2|7|13
+Φάβα|160|7|20|6
+Φέτα|270|17|1|22
+Γραβιέρα|390|26|1|32
+Σαγανάκι τυρί|380|22|7|29
+Ελιές|145|1|4|15
+Καλαμαράκια τηγανητά|240|14|14|14
+Τσιπούρα ψητή|160|24|0|7
+Σαρδέλες ψητές|200|24|0|11
+Χταπόδι ψητό|160|29|4|2
+Πατάτες τηγανητές|310|3|38|16
+Μπακλαβάς|430|6|48|25
+Γαλακτομπούρεκο|300|6|38|14
+Κουραμπιέδες|500|7|52|30
+Μελομακάρονα|420|5|55|20
+Βασιλόπιτα|370|7|52|15
+Λουκουμάδες με μέλι|350|5|48|15
+Κουλούρι Θεσσαλονίκης|330|11|58|7
+Παξιμάδι κριθαρένιο|360|11|68|4
+Γιαούρτι στραγγιστό 2%|73|10|4|2
+Γιαούρτι στραγγιστό 10%|125|6|4|10
+Μέλι|304|0|82|0
+Ελαιόλαδο|884|0|0|100
+Ψωμί λευκό|265|9|49|3
+Ψωμί ολικής|245|11|43|4
+Ρύζι βρασμένο|130|3|28|0
+Μακαρόνια βρασμένα|155|6|31|1
+Πατάτα βραστή|87|2|20|0
+Βρώμη|380|13|67|7
+Κοτόπουλο στήθος ψητό|165|31|0|4
+Μοσχάρι ψητό|250|26|0|15
+Χοιρινή μπριζόλα|240|27|0|14
+Σολομός|208|20|0|13
+Τόνος σε νερό|116|26|0|1
+Αυγό βραστό (1 = 55 g)|155|13|1|11
+Γάλα 1,5%|47|3|5|2
+Πρωτεΐνη whey (σκόνη)|390|75|8|6
+Μπανάνα|89|1|23|0
+Μήλο|52|0|14|0
+Πορτοκάλι|47|1|12|0
+Σταφύλια|69|1|18|0
+Καρπούζι|30|1|8|0
+Ντομάτα|18|1|4|0
+Αγγούρι|15|1|4|0
+Αμύγδαλα|580|21|22|50
+Καρύδια|654|15|14|65
+Φιστικοβούτυρο|590|25|20|50
+Σοκολάτα γάλακτος|535|8|59|30
+Πίτσα μαργαρίτα|260|11|32|10
+Φραπέ με γάλα και ζάχαρη|40|1|7|1
+Μπύρα|43|0|4|0
+Κρασί|85|0|3|0`.split('\n').map(l=>{const[n,...v]=l.split('|');return[n,...v.map(Number)]});
+
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Η αποθήκευση απέτυχε')}};
+let days=load('days',{}),custom=load('custom',[]),goals=load('goals',[2000,120,220,70]),key=load('key','');
+const names=['Θερμίδες','Πρωτεΐνη','Υδατάνθρακες','Λίπος'];
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('date').value=iso(new Date());
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');
+
+function render(){
+  const list=days[$('date').value]||[];
+  const t=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.v[i],0));
+  $('summary').innerHTML=t.map((x,i)=>`<div>${names[i]}</div><div class="${i?'':'big'}">${Math.round(x)} / ${goals[i]}${i?' g':' kcal'}</div><div class="bar"><i style="width:${Math.min(100,goals[i]?x/goals[i]*100:0)}%"></i></div>`).join('');
+  $('log').innerHTML=list.map((x,i)=>`<div class="item"><div>${esc(x.n)} · ${x.g} g<br><small>${Math.round(x.v[0])} kcal · Π ${Math.round(x.v[1])} · Υ ${Math.round(x.v[2])} · Λ ${Math.round(x.v[3])}</small></div><button class="s" data-i="${i}">✕</button></div>`).join('')||'<small>Τίποτα ακόμα.</small>';
+}
+function addEntry(n,g,v){const d=$('date').value;(days[d]??=[]).push({n,g,v});store('days',days);render()}
+function search(){
+  const q=norm($('q').value);
+  $('food').innerHTML=[...custom,...BASE].filter(f=>norm(f[0]).includes(q)).map(f=>`<option value="${esc(f[0])}">${esc(f[0])} (${f[1]} kcal/100g)</option>`).join('');
+  $('food').selectedIndex=0;
+}
+$('q').oninput=search;
+$('add').onclick=()=>{
+  const f=[...custom,...BASE].find(f=>f[0]===$('food').value),g=+$('grams').value;
+  if(f&&g>0)addEntry(f[0],g,f.slice(1).map(x=>x*g/100));
+};
+$('log').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;days[$('date').value].splice(+i,1);store('days',days);render()};
+$('save').onclick=()=>{
+  const n=$('cn').value.trim();if(!n||$('ck').value==='')return alert('Βάλε όνομα και θερμίδες');
+  custom.unshift([n,+$('ck').value,+$('cp').value,+$('cc').value,+$('cf').value]);store('custom',custom);search();alert('Αποθηκεύτηκε');
+};
+const move=n=>{const d=new Date($('date').value+'T12:00');d.setDate(d.getDate()+n);$('date').value=iso(d);render()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('date').onchange=render;
+$('key').value=key;['gk','gp','gc','gf'].forEach((id,i)=>$(id).value=goals[i]);
+$('set').onclick=()=>{key=$('key').value.trim();store('key',key);goals=['gk','gp','gc','gf'].map(id=>+$(id).value);store('goals',goals);render();alert('Αποθηκεύτηκε')};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({days,custom,goals})],{type:'application/json'}));a.download='thermides-backup.json';a.click()};
+
+// ---- AI ----
+const API='https://generativelanguage.googleapis.com/v1beta/';
+async function models(){
+  const r=await fetch(API+'models?pageSize=200',{headers:{'x-goog-api-key':key}});
+  if(!r.ok)throw Error('Έλεγξε το κλειδί API ('+r.status+')');
+  return (await r.json()).models.filter(m=>m.supportedGenerationMethods?.includes('generateContent')&&/gemini.*flash/.test(m.name)&&!/image|tts|live|audio|embed/.test(m.name))
+    .map(m=>m.name).sort((a,b)=>/preview|exp/.test(a)-/preview|exp/.test(b)||b.localeCompare(a,'en',{numeric:true}));
+}
+async function gemini(part){
+  if(!key)throw Error('Βάλε πρώτα το κλειδί Gemini στις Ρυθμίσεις');
+  const prompt='Αναγνώρισε τα φαγητά και εκτίμησε τη μερίδα. Μπορεί να είναι ελληνικά πιάτα. Απάντησε μόνο με JSON πίνακα: [{"name":"ελληνικό όνομα","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}]. Οι τιμές αφορούν όλη τη μερίδα. Αν δεν υπάρχει φαγητό, [].';
+  let status=0;
+  for(const m of (await models()).slice(0,5)){
+    const r=await fetch(API+m+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt},part]}],generationConfig:{responseMimeType:'application/json'}})});
+    if(r.ok){const j=await r.json();return JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''))}
+    status=r.status;
+  }
+  throw Error(status===429?'Τελείωσε το δωρεάν όριο, δοκίμασε αργότερα':'Σφάλμα AI ('+status+')');
+}
+let found=[];
+function showResults(){
+  $('results').innerHTML=found.map((x,i)=>`<div class="item"><div>${esc(x.name)}<br><small>${Math.round(x.kcal*x.f)} kcal</small></div><div><input type="number" data-g="${i}" value="${Math.round(x.grams*x.f)}" style="width:90px"> g</div><button class="s" data-a="${i}">+</button></div>`).join('');
+}
+$('results').onchange=e=>{const i=e.target.dataset.g;if(i!==undefined&&+e.target.value>0){found[i].f=+e.target.value/found[i].grams;showResults()}};
+$('results').onclick=e=>{const i=e.target.dataset.a;if(i===undefined)return;const x=found[i];addEntry(x.name,Math.round(x.grams*x.f),[x.kcal,x.protein,x.carbs,x.fat].map(v=>v*x.f));found.splice(i,1);showResults()};
+async function run(make){
+  $('status').textContent='Αναλύω…';found=[];showResults();
+  try{
+    const r=await gemini(await make());
+    found=r.map(x=>({name:x.name,grams:+x.grams||100,kcal:+x.kcal||0,protein:+x.protein||0,carbs:+x.carbs||0,fat:+x.fat||0,f:1}));
+    $('status').textContent=found.length?'Διόρθωσε τα γραμμάρια και πάτα +':'Δεν βρήκα φαγητό.';showResults();
+  }catch(e){$('status').textContent=e.message}
+}
+async function photo(file){
+  const img=await createImageBitmap(file),s=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.8).split(',')[1]}};
+}
+$('cam').onclick=()=>$('fcam').click();$('gal').onclick=()=>$('fgal').click();
+['fcam','fgal'].forEach(id=>$(id).onchange=e=>{const f=e.target.files[0];if(f)run(()=>photo(f));e.target.value=''});
+$('ask').onclick=()=>{const t=$('desc').value.trim();if(t)run(async()=>({text:'Περιγραφή: '+t}))};
+
+search();render();
+</script>
+</body>
+</html>
